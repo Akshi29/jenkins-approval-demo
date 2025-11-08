@@ -1,0 +1,70 @@
+pipeline {
+    agent any
+
+    stages {
+        stage('Build') {
+            steps {
+                echo 'Building the application...'
+                // In a real project, you might run:
+                // sh 'mvn clean package'
+                // sh 'npm install'
+                // We'll just archive our simple HTML file as an "artifact"
+                archiveArtifacts artifacts: 'index.html'
+            }
+        }
+
+        stage('Test') {
+            steps {
+                echo 'Running automated tests...'
+                // In a real project, you might run:
+                // sh 'mvn test'
+                // sh 'npm test'
+            }
+        }
+
+        stage('Deploy to Staging') {
+            steps {
+                echo 'Deploying to Staging environment...'
+                // Make the mock script executable and run it
+                sh 'chmod +x deploy-staging.sh'
+                sh './deploy-staging.sh'
+            }
+        }
+
+        stage('Manual Approval') {
+            steps {
+                // This is the crucial step.
+                // It will pause the pipeline and wait for a user to click "Proceed" or "Abort".
+                // We add a timeout of 5 minutes to automatically abort if no one responds.
+                timeout(time: 5, unit: 'MINUTES') {
+                    input(
+                        message: "Do you approve deployment to production?",
+                        submitter: "group:admins,user:manager" // Optional: Restrict who can approve
+                    )
+                }
+            }
+        }
+
+        stage('Deploy to Production') {
+            steps {
+                echo 'Approval received! Deploying to Production environment...'
+                // Make the mock script executable and run it
+                sh 'chmod +x deploy-production.sh'
+                sh './deploy-production.sh'
+            }
+        }
+    }
+
+    post {
+        // This block runs after all stages are complete
+        success {
+            echo 'Pipeline finished successfully!'
+        }
+        aborted {
+            echo 'Pipeline was aborted (either by user or timeout).'
+        }
+        failure {
+            echo 'Pipeline failed.'
+        }
+    }
+}
